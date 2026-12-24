@@ -227,15 +227,22 @@ const back = byId('back');
 const message = byId('prompt');
 const stats = byId('stats');
 const progress = byId('progress');
-const maxSeconds = {3: 10, 4: 15, 5: 30};
+const timing = {
+  3: {limit: 10, initial: 3},
+  4: {limit: 15, initial: 10},
+  5: {limit: 30, initial: 20}
+};
+const durations = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30];
 
 function updateDurations(n) {
-  const limit = maxSeconds[n];
-  if (seconds.length === limit) return;
-  const selected = Math.min(Number(seconds.value) || 3, limit);
+  if (seconds.dataset.size === String(n)) return;
+  seconds.dataset.size = n;
+  const {limit, initial} = timing[n];
   seconds.replaceChildren();
-  for (let i = 1; i <= limit; i++) {
-    seconds.add(new Option(i + ' 秒', String(i), i === 3, i === selected));
+  for (const duration of durations) {
+    if (duration > limit) break;
+    const selected = duration === initial;
+    seconds.add(new Option(duration + ' 秒', String(duration), selected, selected));
   }
 }
 
