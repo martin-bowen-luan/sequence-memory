@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>顺序记忆</title>
+<meta name="description" content="记住数字位置，消失后从 1 开始依次点击。可选 3×3、4×4、5×5 棋盘和 1 至 10 秒显示时间。">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
+<link rel="icon" href="./icon.png">
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: light;
+  --blue: #3165df;
+  --tile: #dee9ff;
+  --ink: #182136;
+  --muted: #59667c;
+  --screen: 100vh;
+  --top: max(12px, env(safe-area-inset-top, 0px));
+  --bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  --left: max(14px, env(safe-area-inset-left, 0px));
+  --right: max(14px, env(safe-area-inset-right, 0px));
+  --height: calc(var(--screen) - var(--top) - var(--bottom));
+  --width: calc(100vw - var(--left) - var(--right));
+}
+@supports (height: 100dvh) { :root { --screen: 100dvh } }
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 16px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+main {
+  min-height: var(--screen);
+  display: grid;
+  place-items: center;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+}
+.game {
+  --controls: 284px;
+  width: min(420px, var(--width), max(244px, calc(var(--height) - var(--controls))));
+  text-align: center;
+}
+h1 {
+  font-size: clamp(28px, 4.2vh, 36px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .05em;
+  margin: 0;
+}
+p {
+  color: var(--muted);
+  font-size: clamp(13px, 3.8vw, 16px);
+  margin: 10px 0 0;
+}
+button, select {
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  border: 0;
+  color: inherit;
+  border-radius: 10px;
+  padding: 0;
+}
+button { appearance: none; -webkit-appearance: none }
+button:disabled { cursor: default; opacity: 1; -webkit-text-fill-color: currentColor }
+:focus-visible { outline: 3px solid #183d98; outline-offset: 3px }
+[hidden] { display: none !important }
+#settings, #status {
+  display: flex;
+  gap: 16px;
+  height: 74px;
+  margin: 26px 0 22px;
+  text-align: left;
+}
+label { flex: 1; min-width: 0; font-size: 14px; font-weight: 500 }
+select {
+  display: block;
+  background: #fff;
+  width: 100%;
+  height: 46px;
+  margin-top: 7px;
+  border: 1px solid #ccd4e2;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 16px;
+}
+#status { flex-direction: column; justify-content: center; gap: 12px }
+.row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 6px }
+#prompt { font-weight: 600; font-size: clamp(17px, 4.7vw, 20px) }
+#prompt strong { color: var(--blue); font-size: 1.25em }
+#stats { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums }
+.track { height: 5px; background: #edf1f8; border-radius: 5px; overflow: hidden }
+#progress { height: 100%; background: var(--blue); transform-origin: left }
+#board {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  grid-template-columns: repeat(var(--size), 1fr);
+  grid-template-rows: repeat(var(--size), 1fr);
+  gap: var(--gap);
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.tile {
+  min-width: 0;
+  min-height: 0;
+  background: var(--tile);
+  color: #193973;
+  font: 600 30px/1 Arial, sans-serif;
+  font-size: calc(37cqw / var(--size));
+  border-radius: clamp(7px, 2.8cqw, 12px);
+}
+.tile.correct { background: var(--blue); color: #fff }
+.tile.wrong { background: #ffe0e0; color: #b02b34 }
+.actions { display: flex; gap: 12px; margin-top: 24px }
+.actions button { flex: 1; height: 52px; font-weight: 600; font-size: 17px }
+.primary { background: var(--blue); color: #fff }
+.secondary { background: #eef2f9; color: #334361 }
+@media (hover: hover) {
+  .tile:enabled:not(.wrong):hover { background: #cdddff }
+  .primary:hover { background: #2557c9 }
+  .secondary:hover { background: #e3eaf6 }
+}
+button:enabled:active { filter: brightness(.93) }
+@media (pointer: coarse), (max-width: 540px) {
+  .tile { font-size: calc(43cqw / var(--size)) }
+  #board { gap: min(var(--gap), 8px) }
+  .actions button { font-size: 18px }
+  #settings { gap: 12px }
+}
+@media (max-height: 730px) {
+  .game { --controls: 240px }
+  h1 { font-size: 28px }
+  #settings, #status { margin: 16px 0; height: 70px }
+  select { margin-top: 5px; height: 44px }
+  .actions { margin-top: 16px }
+  .actions button { height: 46px }
+  p { margin-top: 6px; font-size: 13px }
+}
+@media (max-height: 610px) {
+  .game { --controls: 218px }
+  h1 { font-size: 25px }
+  #settings, #status { margin: 10px 0 }
+  .actions { margin-top: 10px }
+  .actions button { font-size: 16px }
+}
+@media (max-height: 530px) and (orientation: portrait) {
+  .game { --controls: 188px }
+  p { display: none }
+}
+@media (max-height: 540px) and (min-width: 480px) and (orientation: landscape) {
+  .game {
+    --space: clamp(12px, 3vw, 36px);
+    --side: min(var(--height), max(244px, 48%), 480px);
+    width: min(var(--width), 840px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--side);
+    column-gap: var(--space);
+    align-items: center;
+  }
+  #board { grid-area: 1 / 2 / 4 / 3 }
+  #settings, #status { gap: 8px; margin: 6px 0 }
+  .actions { margin: 0; gap: 8px }
+  #stats { font-size: 13px }
+  #prompt { font-size: 17px }
+  select { padding: 0 6px }
+}
+@media (max-height: 285px) and (orientation: landscape) {
+  p { display: none }
+  h1 { font-size: 21px }
+  #settings, #status { margin: 3px 0 }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="game" aria-labelledby="title">
+    <header>
+      <h1 id="title">顺序记忆</h1>
+      <p>记住数字的位置，消失后从 1 开始依次点击</p>
+    </header>
+    <div id="settings">
+      <label>棋盘大小
+        <select id="size">
+          <option value="3">3 × 3</option>
+          <option value="4">4 × 4</option>
+          <option value="5">5 × 5</option>
+        </select>
+      </label>
+      <label>显示时间
+        <select id="seconds"></select>
+      </label>
+    </div>
+    <div id="status" hidden>
+      <div class="row">
+        <div id="prompt" role="status"></div>
+        <div id="stats"></div>
+      </div>
+      <div class="track"><div id="progress"></div></div>
+    </div>
+    <div id="board" role="group" aria-label="数字棋盘"></div>
+    <div class="actions">
+      <button class="secondary" id="back" hidden>重新设置</button>
+      <button class="primary" id="start">开始游戏</button>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const board = byId('board');
+const size = byId('size');
+const seconds = byId('seconds');
+const start = byId('start');
+const back = byId('back');
+const message = byId('prompt');
+const stats = byId('stats');
+const progress = byId('progress');
+for (let i = 1; i <= 10; i++) {
+  seconds.add(new Option(i + ' 秒', String(i), i === 3, i === 3));
+}
+
+let phase, numbers, next, mistakes, startedAt, frame;
+
+function position(i) {
+  const n = Number(size.value);
+  return '第' + (Math.floor(i / n) + 1) + '行第' + (i % n + 1) + '列';
+}
+
+function showTile(i, state) {
+  const tile = board.children[i];
+  tile.className = 'tile ' + state;
+  const visible = state === 'correct' || state === 'visible';
+  tile.textContent = visible ? numbers[i] : state === 'wrong' ? '×' : '';
+  tile.setAttribute('aria-label', position(i) + (visible ? '，数字 ' + numbers[i] : state === 'wrong' ? '，点错了' : ''));
+  tile.disabled = phase !== 'recall' || state === 'correct';
+}
+
+function setup() {
+  cancelAnimationFrame(frame);
+  phase = 'idle';
+  byId('settings').hidden = false;
+  byId('status').hidden = true;
+  start.hidden = false;
+  start.textContent = '开始游戏';
+  back.hidden = true;
+  const n = Number(size.value);
+  board.style.setProperty('--size', n);
+  board.style.setProperty('--gap', (n === 3 ? 2.8 : 2.2) + '%');
+  board.replaceChildren();
+  for (let i = 0; i < n * n; i++) {
+    const tile = document.createElement('button');
+    tile.onclick = () => choose(i);
+    board.append(tile);
+    showTile(i, 'hidden');
+  }
+}
+
+function setProgress(fraction) {
+  progress.style.transform = 'scaleX(' + fraction + ')';
+}
+
+function begin() {
+  const keyboard = start.matches(':focus-visible');
+  const duration = Number(seconds.value) * 1000;
+  phase = 'memorize';
+  next = 1;
+  mistakes = 0;
+  numbers = Array.from({length: board.childElementCount}, (_, i) => i + 1);
+  for (let i = numbers.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+  }
+  byId('settings').hidden = true;
+  byId('status').hidden = false;
+  start.hidden = true;
+  back.hidden = false;
+  message.textContent = '记住数字位置';
+  stats.textContent = seconds.value + ' 秒';
+  setProgress(1);
+  numbers.forEach((_, i) => showTile(i, 'visible'));
+
+  // Start the countdown on the first frame containing the numbers.
+  frame = requestAnimationFrame(first => {
+    function tick(now) {
+      const remaining = duration - (now - first);
+      if (remaining > 0) {
+        stats.textContent = Math.ceil(remaining / 1000) + ' 秒';
+        setProgress(remaining / duration);
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      phase = 'recall';
+      numbers.forEach((_, i) => showTile(i, 'hidden'));
+      startedAt = performance.now();
+      updateStatus();
+      if (keyboard) board.firstChild.focus({preventScroll: true});
+    }
+    tick(first);
+  });
+}
+
+function updateStatus() {
+  message.innerHTML = '请点击 <strong>' + next + '</strong>';
+  stats.textContent = '进度 ' + (next - 1) + '/' + numbers.length + '　失误 ' + mistakes;
+  setProgress((next - 1) / numbers.length);
+}
+
+function choose(i) {
+  if (phase !== 'recall' || numbers[i] < next) return;
+  const tile = board.children[i];
+  if (numbers[i] !== next) {
+    if (tile.classList.contains('wrong')) return;
+    mistakes++;
+    showTile(i, 'wrong');
+    updateStatus();
+    setTimeout(() => {
+      if (phase === 'recall' && board.children[i] === tile && numbers[i] >= next) {
+        showTile(i, 'hidden');
+      }
+    }, 350);
+    return;
+  }
+  const keyboard = tile.matches(':focus-visible');
+  showTile(i, 'correct');
+  next++;
+  if (next <= numbers.length) {
+    updateStatus();
+    if (keyboard) board.querySelector(':enabled').focus({preventScroll: true});
+    return;
+  }
+  phase = 'done';
+  const elapsed = (performance.now() - startedAt) / 1000;
+  setProgress(1);
+  message.textContent = '全部完成！';
+  stats.textContent = '用时 ' + elapsed.toFixed(2) + ' 秒　失误 ' + mistakes;
+  start.textContent = '再来一局';
+  start.hidden = false;
+  if (keyboard) start.focus({preventScroll: true});
+}
+
+size.onchange = setup;
+start.onclick = begin;
+back.onclick = setup;
+setup();
+</script>
+</body>
+</html>
