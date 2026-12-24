@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>顺序记忆</title>
-<meta name="description" content="记住数字位置，消失后从 1 开始依次点击。可选 3×3、4×4、5×5 棋盘和 1 至 10 秒显示时间。">
+<meta name="description" content="记住数字位置，消失后从 1 开始依次点击。显示时间可从 1 秒起选，3×3、4×4、5×5 棋盘分别最长显示 10、15、30 秒。">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
 <link rel="icon" href="./icon.png">
 <style>
@@ -227,8 +227,16 @@ const back = byId('back');
 const message = byId('prompt');
 const stats = byId('stats');
 const progress = byId('progress');
-for (let i = 1; i <= 10; i++) {
-  seconds.add(new Option(i + ' 秒', String(i), i === 3, i === 3));
+const maxSeconds = {3: 10, 4: 15, 5: 30};
+
+function updateDurations(n) {
+  const limit = maxSeconds[n];
+  if (seconds.length === limit) return;
+  const selected = Math.min(Number(seconds.value) || 3, limit);
+  seconds.replaceChildren();
+  for (let i = 1; i <= limit; i++) {
+    seconds.add(new Option(i + ' 秒', String(i), i === 3, i === selected));
+  }
 }
 
 let phase, numbers, next, mistakes, startedAt, frame;
@@ -256,6 +264,7 @@ function setup() {
   start.textContent = '开始游戏';
   back.hidden = true;
   const n = Number(size.value);
+  updateDurations(n);
   board.style.setProperty('--size', n);
   board.style.setProperty('--gap', (n === 3 ? 2.8 : 2.2) + '%');
   board.replaceChildren();
