@@ -8,12 +8,21 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="舒尔特方格，从 1 开始按顺序点数字。可选 5×5 至 8×8 棋盘、计时或限时模式。">
 <title>舒尔特方格</title>
+<script>
+try {
+  if (localStorage.getItem('schulte.theme') === 'light') document.documentElement.dataset.theme = 'light';
+} catch {}
+</script>
 <style>
 *{box-sizing:border-box}
 :root{
   color-scheme:dark;
   --bg:#101b2a;--panel:#192a3e;--line:#364a60;--text:#f3f6fb;
   --muted:#b5c4d6;--gold:#ffbd77;--light:#e7eef7;
+  --border:#465b72;--hover:#22374d;--pressed:#324a63;--done:#697a8e;
+  --urgent:#ffa196;--miss-bg:#653a45;--miss-text:#ffdad5;--veil:#060d18b8;
+  --selected:#e7eef7;--selected-text:#192a3e;--summary:#526278;
+  --selected-hover:#fff;--selected-down:#becfe3;
   --vh:100vh;--wide:100vw;
   --top:max(12px,env(safe-area-inset-top,0px));
   --bottom:max(12px,env(safe-area-inset-bottom,0px));
@@ -21,6 +30,15 @@
   --right:max(12px,env(safe-area-inset-right,0px));
   --height:calc(var(--vh) - var(--top) - var(--bottom));
   --width:calc(var(--wide) - var(--left) - var(--right));
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f5f6f8;--panel:#fff;--line:#dce0e6;--text:#30363f;
+  --muted:#68717c;--gold:#505f70;--light:#788696;
+  --border:#cdd3da;--hover:#f4f6f8;--pressed:#e8ebef;--done:#bbc1c9;
+  --urgent:#a34a3f;--miss-bg:#f9e9e6;--miss-text:#95372e;--veil:#18212e52;
+  --selected:#e9edf1;--selected-text:#303a47;--summary:#5d6874;
+  --selected-hover:#e0e5eb;--selected-down:#d6dce3;
 }
 @supports(height:100dvh){:root{--vh:100dvh}}
 body{
@@ -32,14 +50,14 @@ body{
 }
 button,select{
   font:inherit;cursor:pointer;color:inherit;touch-action:manipulation;
-  border:1px solid #465b72;background:transparent;border-radius:6px;
+  border:1px solid var(--border);background:transparent;border-radius:6px;
   min-width:0;min-height:44px;margin:0;padding:0 12px;
 }
 button{appearance:none;-webkit-appearance:none}
 button:disabled{opacity:1;cursor:default;-webkit-text-fill-color:currentColor}
-button:enabled:active{background:#40536a}
-button[aria-pressed=true],.primary{background:var(--light);border-color:var(--light);color:var(--panel);font-weight:600}
-button[aria-pressed=true]:active,.primary:active{background:#becfe3}
+button:enabled:active{background:var(--pressed)}
+button[aria-pressed=true],.primary{background:var(--selected);border-color:var(--selected);color:var(--selected-text);font-weight:600}
+button[aria-pressed=true]:active,.primary:active{background:var(--selected-down)}
 button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:1px;z-index:1}
 [hidden]{display:none!important}
 main{
@@ -55,7 +73,14 @@ main{
 header,.hud,.controls,.row,.modalTitle{display:flex;align-items:center;justify-content:space-between}
 header{margin:0 2px 16px;gap:4px}
 h1{margin:0;font-size:clamp(22px,4.3vh,30px);font-weight:650;letter-spacing:.035em}
-#hint{font-size:14px;color:var(--muted);text-align:right}
+#hint{font-size:14px;color:var(--muted);text-align:right;margin-left:auto}
+#theme{
+  display:grid;place-items:center;flex:0 0 44px;padding:0;margin:-7px -10px -7px 0;
+  background:transparent;border:0;color:var(--muted);
+}
+#theme svg{width:17px;height:17px}
+#theme:hover,#theme:active{color:var(--text)}
+@media(max-width:340px){#hint{font-size:12px;max-width:calc(100% - 150px)}}
 .panel{
   padding:var(--pad);border-radius:16px;background:var(--panel);
   display:grid;gap:var(--gap);
@@ -65,7 +90,7 @@ h1{margin:0;font-size:clamp(22px,4.3vh,30px);font-weight:650;letter-spacing:.035
 #next{color:var(--gold);font:600 40px/1 Arial,sans-serif}
 #clock{justify-content:flex-end}
 #time{font:400 28px/1.2 Arial,sans-serif;color:var(--text);font-variant-numeric:tabular-nums}
-#clock.urgent #time{color:#ffa196}
+#clock.urgent #time{color:var(--urgent)}
 .mode{display:flex;gap:4px}
 .mode button{font-size:15px;padding:0 13px}
 .track{height:4px;background:var(--line);margin-top:12px}
@@ -73,7 +98,7 @@ h1{margin:0;font-size:clamp(22px,4.3vh,30px);font-weight:650;letter-spacing:.035
 #board{
   width:var(--side);height:var(--side);display:grid;
   grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);
-  background:var(--line);gap:1px;border:2px solid #465c73;
+  background:var(--line);gap:1px;border:2px solid var(--border);
   touch-action:manipulation;-webkit-touch-callout:none;
 }
 #board button{
@@ -82,23 +107,23 @@ h1{margin:0;font-size:clamp(22px,4.3vh,30px);font-weight:650;letter-spacing:.035
   font:400 max(15px,calc(var(--side) / var(--n) * .405))/1 Arial,sans-serif;
 }
 #board button:focus-visible{outline-offset:-3px}
-#board button.done{color:#697a8e}
-#board button.miss{background:#653a45;color:#ffdad5}
-#board button:enabled:active{background:#324a63}
+#board button.done{color:var(--done)}
+#board button.miss{background:var(--miss-bg);color:var(--miss-text)}
+#board button:enabled:active{background:var(--pressed)}
 .controls{gap:8px}
 .sizes{display:flex;gap:6px}
 .sizes button{padding:0;width:clamp(44px,calc(var(--side)*.148),68px);font-size:16px}
 #restart{font-size:16px;padding:0 16px}
 #profile{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;font-size:17px}
-#summary{font-size:14px;font-weight:400;color:#526278}
+#summary{font-size:14px;font-weight:400;color:var(--summary)}
 #limitPicker{display:flex;justify-content:flex-end}
-#limit{max-width:100%;font-size:16px;padding:0 3px;border-color:#65788c;color:var(--text);background:var(--panel)}
+#limit{max-width:100%;font-size:16px;padding:0 3px;color:var(--text);background:var(--panel)}
 dialog{
   width:min(420px,calc(100vw - 32px));max-height:calc(var(--vh) - 48px);
   padding:22px;border:1px solid var(--line);border-radius:15px;overflow:auto;
   color:var(--text);background:var(--panel);overscroll-behavior:contain;
 }
-dialog::backdrop{background:#060d18b8}
+dialog::backdrop{background:var(--veil)}
 h2{font-size:22px;margin:0}
 #close{font:28px/1 Arial;width:44px;padding:0;border:0;margin:-6px -9px -6px 0}
 #finish{text-align:center}
@@ -114,9 +139,9 @@ th:first-child,td:first-child{text-align:left}
 #best{padding:8px 0;color:var(--gold)}
 #empty{text-align:center;padding:18px 0}
 @media(hover:hover){
-  #board button:enabled:not(.miss):hover{background:#22374d}
+  #board button:enabled:not(.miss):hover{background:var(--hover)}
   button:enabled:not(.tile):hover{border-color:var(--text)}
-  .primary:hover{background:white}
+  .primary:hover{background:var(--selected-hover)}
 }
 @media(max-width:620px),(max-height:740px){
   body{background:var(--panel)}
@@ -176,6 +201,7 @@ th:first-child,td:first-child{text-align:left}
   #profile{min-height:44px}
 }
 @media(orientation:landscape) and (max-width:600px){
+  .game{row-gap:6px}
   .controls{flex-wrap:wrap;gap:5px}
   .sizes{width:100%}
   .sizes button{flex:1}
@@ -185,7 +211,7 @@ th:first-child,td:first-child{text-align:left}
   .mode button{flex:1;min-height:35px}
   #profile{gap:4px;font-size:15px}
   #summary{font-size:12px}
-  header{justify-content:center}
+  header{justify-content:space-between}
   #hint{display:none}
 }
 </style>
@@ -196,6 +222,12 @@ th:first-child,td:first-child{text-align:left}
   <header>
     <h1 id="title">舒尔特方格</h1>
     <div id="hint" aria-live="polite">从 1 开始按顺序点</div>
+    <button id="theme" aria-label="切换到白色">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none">
+        <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M10 2a8 8 0 0 0 0 16Z" fill="currentColor"/>
+      </svg>
+    </button>
   </header>
   <div class="panel">
     <div class="meter">
@@ -220,7 +252,7 @@ th:first-child,td:first-child{text-align:left}
         <button data-size="7" aria-pressed="false">7×7</button>
         <button data-size="8" aria-pressed="false">8×8</button>
       </div>
-      <button id="restart">重来</button>
+      <button id="restart" class="primary">开始</button>
     </div>
     <button class="primary" id="profile">训练档案 <span id="summary">看历史最佳</span></button>
   </div>
@@ -246,6 +278,20 @@ th:first-child,td:first-child{text-align:left}
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'light' ? '切换到深色' : '切换到白色';
+  $('theme').title = label;
+  $('theme').setAttribute('aria-label', label);
+  document.querySelector('meta[name="theme-color"]').content =
+    getComputedStyle(document.body).backgroundColor;
+}
+applyTheme(document.documentElement.dataset.theme || 'dark');
+$('theme').onclick = () => {
+  const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  applyTheme(theme);
+  try { localStorage.setItem('schulte.theme', theme); } catch {}
+};
 const board = $('board');
 const sizeButtons = Array.from(document.querySelectorAll('[data-size]'));
 const limits = {5:30, 6:60, 7:90, 8:120};
@@ -294,21 +340,42 @@ function reset() {
   $('limited').setAttribute('aria-pressed', timed);
   for (const b of sizeButtons) b.setAttribute('aria-pressed', +b.dataset.size === size);
   $('summary').textContent = bestLabel();
+  $('restart').textContent = '开始';
+  $('restart').classList.add('primary');
   updateStatus();
   board.style.setProperty('--n', size);
   board.replaceChildren();
+  for (let i=0; i<size*size; i++) {
+    const tile = document.createElement('button');
+    tile.className = 'tile';
+    tile.disabled = true;
+    tile.setAttribute('aria-hidden', 'true');
+    board.append(tile);
+  }
+}
+
+function begin() {
+  if (phase !== 'ready') return;
+  const keyboard = $('restart').matches(':focus-visible');
   const nums = Array.from({length:size*size}, (_,i)=>i+1);
   for (let i=nums.length-1; i>0; i--) {
     const j = Math.floor(Math.random()*(i+1));
     [nums[i],nums[j]] = [nums[j],nums[i]];
   }
-  for (const number of nums) {
-    const b = document.createElement('button');
-    b.className = 'tile';
-    b.textContent = number;
-    b.onclick = () => choose(number, b);
-    board.append(b);
-  }
+  nums.forEach((number, i) => {
+    const tile = board.children[i];
+    tile.removeAttribute('aria-hidden');
+    tile.textContent = number;
+    tile.disabled = false;
+    tile.onclick = () => choose(number, tile);
+  });
+  phase = 'playing';
+  $('restart').textContent = '重来';
+  $('restart').classList.remove('primary');
+  updateStatus();
+  startTime = performance.now();
+  tick();
+  if (keyboard) board.firstChild.focus({preventScroll:true});
 }
 
 function updateClock(ms) {
@@ -327,23 +394,18 @@ function tick() {
 }
 
 function choose(number, tile) {
-  if (phase === 'finished') return;
+  if (phase !== 'playing') return;
   const now = performance.now();
-  if (phase === 'playing' && timed && now-startTime >= limits[size]*1000) {
+  if (timed && now-startTime >= limits[size]*1000) {
     finish(false, limits[size]*1000);
     return;
   }
   if (number !== next) {
-    if (phase === 'playing') errors++;
+    errors++;
     tile.classList.add('miss');
     clearTimeout(tile.flash);
     tile.flash = setTimeout(()=>tile.classList.remove('miss'),250);
     return;
-  }
-  if (phase === 'ready') {
-    phase = 'playing';
-    startTime = now;
-    tick();
   }
   const hadFocus = tile.matches(':focus-visible');
   tile.className = 'tile done';
@@ -422,7 +484,7 @@ $('limit').onchange = () => {
 };
 $('profile').onclick = openHistory;
 $('close').onclick = () => $('history').close();
-$('restart').onclick = reset;
+$('restart').onclick = () => phase === 'ready' ? begin() : reset();
 $('review').onclick = () => $('finish').close();
 $('again').onclick = () => { $('finish').close(); reset(); };
 document.addEventListener('visibilitychange',()=>{
